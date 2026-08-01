@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Plan de combat — recomposition</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0B0B0C; --panel: #17171A; --panel2: #1F2023; --text: #EFEAE3; --sub: #8C8A87;
+    --accent: #C41E1E; --accent2: #2F6FB0; --gold: #D4AF37; --blue: #2F6FB0; --line: #2A2A2E;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body { margin:0; background: var(--bg); color: var(--text); font-family:"Oswald",system-ui,-apple-system,sans-serif; padding-bottom:60px; position:relative; min-height:100vh; }
+  body::before { content:""; position:fixed; inset:0; z-index:0; pointer-events:none;
+    background-image:
+      linear-gradient(135deg, transparent 47%, rgba(255,255,255,0.045) 50%, transparent 53%),
+      linear-gradient(45deg, transparent 47%, rgba(255,255,255,0.045) 50%, transparent 53%),
+      radial-gradient(ellipse at 50% -10%, rgba(196,30,30,0.16), transparent 55%),
+      radial-gradient(ellipse at 50% 100%, rgba(0,0,0,0.6), transparent 60%);
+    background-size: 46px 46px, 46px 46px, 100% 100%, 100% 100%;
+  }
+  .wrap { max-width:720px; margin:0 auto; padding:0 20px; position:relative; z-index:1; }
+  h1 { font-family:"Anton","Arial Narrow",sans-serif; font-size:2.1rem; font-weight:400; text-transform:uppercase; margin:0 0 4px; line-height:1; }
+  h2 { font-family:"Anton","Arial Narrow",sans-serif; font-size:1.2rem; font-weight:400; text-transform:uppercase; margin:0 0 6px; }
+  .eyebrow { color:var(--accent); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.22em; margin-bottom:6px; }
+  .sub { color:var(--sub); font-size:13px; }
+  .card { background:var(--panel); border-radius:6px; padding:16px; margin-top:16px; border:1px solid var(--line); border-top:3px solid var(--accent); position:relative; }
+  .card2 { background:var(--panel2); border-radius:6px; padding:12px; }
+  input, textarea { width:100%; background:var(--panel2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:9px 11px; font-size:14px; font-family:inherit; }
+  textarea { resize:vertical; min-height:60px; }
+  label.field-label { display:block; font-size:10px; text-transform:uppercase; letter-spacing:.08em; color:var(--sub); margin-bottom:5px; font-weight:700; }
+  .field { margin-bottom:12px; }
+  .row { display:flex; gap:10px; }
+  .row > * { flex:1; }
+  button { font-family:inherit; cursor:pointer; border:none; }
+  .btn-primary { background:var(--accent); color:#fff; font-weight:700; font-size:14px; text-transform:uppercase; letter-spacing:.04em; border-radius:6px; padding:11px; width:100%; }
+  .btn-primary:disabled { opacity:.55; cursor:default; }
+  .btn-ghost { background:var(--panel2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:8px 12px; font-size:12px; font-weight:700; text-transform:uppercase; }
+  .btn-soft { background:var(--gold); color:#17171A; border-radius:6px; padding:8px; font-size:12px; font-weight:800; width:100%; text-transform:uppercase; letter-spacing:.04em; }
+  .grid4 { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:10px; }
+  .stat { background:var(--panel2); border-radius:6px; padding:8px; text-align:center; border-bottom:2px solid var(--line); }
+  .stat .l { font-size:9px; text-transform:uppercase; color:var(--sub); letter-spacing:.06em; }
+  .stat .v { font-size:15px; font-weight:800; font-family:"Anton",sans-serif; }
+  .stat .v span { font-size:10px; color:var(--sub); font-weight:600; font-family:"Oswald",sans-serif; }
+  .days-strip { display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; margin-top:14px; }
+  .day-chip { flex-shrink:0; min-width:62px; text-align:left; background:var(--panel); border-radius:6px; padding:8px 10px; border:1px solid var(--line); }
+  .day-chip.active { background:var(--accent); border-color:var(--accent); }
+  .day-chip.today { border-color:var(--gold); }
+  .day-chip .dl { font-size:10px; font-weight:800; text-transform:uppercase; color:var(--sub); }
+  .day-chip.active .dl { color:#fff; }
+  .day-chip .dv { font-size:12px; margin-top:2px; }
+  .day-chip.active .dv { color:#fff; }
+  .session-item { display:flex; gap:10px; align-items:flex-start; background:var(--panel2); border-radius:6px; padding:10px 12px; margin-bottom:8px; cursor:pointer; border-left:3px solid var(--line); }
+  .session-item.done { background:rgba(47,111,176,0.12); border-left-color:var(--accent2); }
+  .checkbox { width:22px; height:22px; border-radius:50%; border:2px solid var(--line); flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:12px; margin-top:1px; background:var(--bg); }
+  .checkbox.on { background:var(--accent2); border-color:var(--accent2); }
+  .s-title { font-size:14px; }
+  .s-title.done { text-decoration:line-through; color:var(--sub); }
+  .s-tag { font-size:9px; font-weight:800; text-transform:uppercase; margin-top:3px; letter-spacing:.06em; }
+  .bar-track { width:100%; height:6px; border-radius:3px; background:var(--line); overflow:hidden; margin-top:4px; }
+  .bar-fill { height:6px; border-radius:3px; }
+  .macro-row { margin-bottom:10px; }
+  .macro-row .top { display:flex; justify-content:space-between; font-size:12px; margin-bottom:3px; }
+  .macro-row .top .l { color:var(--sub); text-transform:uppercase; letter-spacing:.04em; }
+  .macro-row .top .v { font-weight:700; }
+  .meal-entry { background:var(--panel2); border-radius:6px; padding:10px 12px; display:flex; justify-content:space-between; gap:8px; margin-bottom:8px; border-left:3px solid var(--gold); }
+  .meal-badge { font-size:9px; font-weight:800; text-transform:uppercase; padding:2px 6px; border-radius:4px; background:rgba(47,111,176,0.2); color:var(--accent2); }
+  .del-btn { background:none; color:var(--sub); font-size:13px; padding:0 4px; }
+  .weekgrid { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; margin-top:10px; }
+  .wg-col { display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .wg-lbl { font-size:9px; font-weight:800; text-transform:uppercase; color:var(--sub); }
+  .wg-bar { width:100%; height:48px; background:var(--panel2); border-radius:4px; position:relative; overflow:hidden; }
+  .wg-fill { position:absolute; bottom:0; left:0; right:0; border-radius:4px; }
+  .wg-val { font-size:8px; color:var(--sub); }
+  .badge-pill { font-size:10px; font-weight:800; text-transform:uppercase; padding:2px 8px; border-radius:999px; }
+  .day-block { border:1px solid var(--line); border-radius:6px; padding:10px 12px; margin-bottom:10px; border-left:3px solid var(--accent); }
+  .day-block-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+  .setup-hint { font-size:11px; color:var(--sub); margin-top:4px; line-height:1.4; }
+  .icon-btn { background:var(--panel2); border:1px solid var(--line); border-radius:6px; padding:8px 10px; font-size:14px; }
+  .top-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:8px; }
+  a.reset-link { color:var(--sub); font-size:11px; text-decoration:underline; cursor:pointer; }
+  .hero-octagon { width:100%; display:block; margin:6px 0 4px; opacity:.9; }
+  .corner-tag { position:absolute; top:-10px; left:14px; background:var(--accent); color:#fff; font-family:"Anton",sans-serif; font-size:10px; letter-spacing:.08em; padding:2px 10px; border-radius:3px; text-transform:uppercase; }
+  .center-screen { min-height:100vh; display:flex; align-items:center; justify-content:center; flex-direction:column; text-align:center; padding:24px; }
+  ::placeholder { color:#6b756a; }
+</style>
+</head>
+<body>
+<div id="root" class="wrap"></div>
+
+<script>
+const DAY_NAMES = ["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"];
+const DAY_SHORT = ["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"];
+const GLOVE_ICON = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M7 3c-2 0-3.5 1.6-3.5 3.5V13c0 1 .3 2 .9 2.8l2 2.7c.6.9 1.6 1.5 2.7 1.5H15c2.2 0 4-1.8 4-4v-3.3c0-.7-.2-1.4-.6-2L16 6" stroke="#0B0B0C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="#EFEAE3"/><path d="M9 6.5V4a1.5 1.5 0 0 1 3 0v3" stroke="#0B0B0C" stroke-width="1.6" stroke-linecap="round"/><path d="M12 6.5V3.5a1.5 1.5 0 0 1 3 0v4" stroke="#0B0B0C" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+function heroOctagonSVG(){
+  return `<svg class="hero-octagon" viewBox="0 0 600 90" xmlns="http://www.w3.org/2000/svg">
+    <polygon points="30,45 55,10 155,10 180,45 155,80 55,80" fill="none" stroke="#C41E1E" stroke-width="2" opacity="0.55"/>
+    <polygon points="420,45 445,10 545,10 570,45 545,80 445,80" fill="none" stroke="#2F6FB0" stroke-width="2" opacity="0.55"/>
+    <line x1="185" y1="45" x2="415" y2="45" stroke="#2A2A2E" stroke-width="1.5" stroke-dasharray="4 6"/>
+    <text x="300" y="52" text-anchor="middle" font-family="Anton, sans-serif" font-size="15" fill="#D4AF37" letter-spacing="3">VS</text>
+  </svg>`;
+}
+
+function isoDate(d){ return d.toISOString().slice(0,10); }
+function getWeekDates(){
+  const now = new Date(); const dow = (now.getDay()+6)%7;
+  const monday = new Date(now); monday.setDate(now.getDate()-dow);
+  return Array.from({length:7},(_,i)=>{ const d=new Date(monday); d.setDate(monday.getDate()+i); return d; });
+}
+function guessTag(label){
+  const l = label.toLowerCase();
+  if (l.includes("repos")) return "Repos";
+  if (l.includes("course")||l.includes("running")||l.includes("footing")) return "Running";
+  if (l.includes("natation")||l.includes("nage")||l.includes("corde")||l.includes("vélo")||l.includes("velo")||l.includes("rameur")) return "Cardio";
+  if (l.includes("abdo")||l.includes("gainage")) return "Gainage";
+  if (l.includes("traction")||l.includes("pompe")||l.includes("dip")||l.includes("jambe")||l.includes("squat")||l.includes("muscu")||l.includes("renfo")) return "Renfo";
+  return "Séance";
+}
+const TAG_COLOR = { Running:"var(--accent)", Cardio:"var(--gold)", Renfo:"var(--blue)", Gainage:"var(--accent2)", Repos:"var(--sub)", "Séance":"var(--sub)" };
+
+// ---------- API helpers ----------
+async function api(path, opts){
+  const r = await fetch(path, { headers: {"Content-Type":"application/json"}, ...opts });
+  if (r.status === 401) { renderLogin(); throw new Error("unauthenticated"); }
+  return r.json();
+}
+async function apiGet(path){ return api(path); }
+async function apiPost(path, body){ return api(path, { method:"POST", body: JSON.stringify(body) }); }
+
+async function estimateMeal(description, profileText){
+  const out = await apiPost("/api/estimate", { description, profileText });
+  if (out.error) throw new Error(out.error);
+  return out;
+}
+
+// ---------- App state ----------
+let CONFIG = null;
+let checks = {};
+let meals = {};
+let activeDayIdx = new Date().getDay()===0 ? 6 : new Date().getDay()-1;
+const weekDates = getWeekDates();
+const todayKey = isoDate(new Date());
+const todayIdx = weekDates.findIndex(d=>isoDate(d)===todayKey);
+const root = document.getElementById("root");
+
+async function boot(){
+  const s = await apiGet("/api/session");
+  if (!s.authed) { renderLogin(); return; }
+  CONFIG = await apiGet("/api/config");
+  if (!CONFIG) { renderSetup(); return; }
+  for (const d of weekDates){
+    const k = isoDate(d);
+    const day = await apiGet("/api/day/"+k);
+    checks[k] = day.checks || {};
+    meals[k] = day.meals || [];
+  }
+  renderDashboard();
+}
+
+// ================= LOGIN =================
+function renderLogin(){
+  root.innerHTML = `
+    <div class="center-screen">
+      <div class="eyebrow">🥊 Accès privé</div>
+      <h1>Plan de combat</h1>
+      ${heroOctagonSVG()}
+      <div class="card" style="width:100%; max-width:340px; text-align:left;">
+        <div class="field">
+          <label class="field-label">Mot de passe</label>
+          <input id="pwInput" type="password" placeholder="••••••••" />
+        </div>
+        <button class="btn-primary" id="loginBtn">Entrer</button>
+        <div id="loginErr" class="sub" style="color:var(--accent); display:none; margin-top:8px;"></div>
+      </div>
+    </div>`;
+  const doLogin = async () => {
+    const password = document.getElementById("pwInput").value;
+    const res = await fetch("/api/login", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({password}) });
+    const data = await res.json();
+    if (res.ok) { boot(); }
+    else {
+      const e = document.getElementById("loginErr");
+      e.textContent = data.error || "Erreur de connexion";
+      e.style.display = "block";
+    }
+  };
+  document.getElementById("loginBtn").onclick = doLogin;
+  document.getElementById("pwInput").addEventListener("keydown", e => { if (e.key==="Enter") doLogin(); });
+}
+
+// ================= SETUP =================
+function defaultSetupWeek(){ return DAY_NAMES.map((d,i)=>({ day:d, sessions: i===6 ? ["Repos actif"] : [] })); }
+
+function renderSetup(prefill){
+  const week = (prefill && prefill.week) || defaultSetupWeek();
+  root.innerHTML = `
+    <div style="padding-top:28px;">
+      <div class="eyebrow">🥊 Configuration du camp d'entraînement</div>
+      <h1>Construis ton plan de combat</h1>
+      ${heroOctagonSVG()}
+      <p class="sub">Décris ton objectif, tes métriques et tes séances de la semaine.</p>
+    </div>
+    <div class="card">
+      <h2>Objectif</h2>
+      <div class="field"><label class="field-label">Décris ton objectif en une phrase</label>
+        <input id="goalLabel" value="${(prefill&&prefill.goalLabel)||""}" placeholder="ex: Phase 1 sèche — perdre le gras, protéger le muscle" /></div>
+      <div class="row">
+        <div class="field"><label class="field-label">Poids actuel (kg)</label><input id="curWeight" type="number" value="${(prefill&&prefill.curWeight)||""}" /></div>
+        <div class="field"><label class="field-label">Poids cible (kg)</label><input id="tgtWeight" type="number" value="${(prefill&&prefill.tgtWeight)||""}" /></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Objectifs macros / jour</h2>
+      <div class="grid4">
+        <div class="field"><label class="field-label">Kcal</label><input id="tKcal" type="number" value="${(prefill&&prefill.target.kcal)||""}" /></div>
+        <div class="field"><label class="field-label">Prot. g</label><input id="tProt" type="number" value="${(prefill&&prefill.target.protein)||""}" /></div>
+        <div class="field"><label class="field-label">Gluc. g</label><input id="tCarb" type="number" value="${(prefill&&prefill.target.carbs)||""}" /></div>
+        <div class="field"><label class="field-label">Lip. g</label><input id="tFat" type="number" value="${(prefill&&prefill.target.fat)||""}" /></div>
+      </div>
+      <button class="btn-ghost" id="suggestBtn" type="button">Suggérer à partir du poids cible</button>
+    </div>
+    <div class="card">
+      <h2>Séances de la semaine</h2>
+      <p class="setup-hint">Une séance par ligne. Le type est détecté automatiquement.</p>
+      <div id="weekEditor"></div>
+    </div>
+    <button class="btn-primary" style="margin-top:16px;" id="generateBtn">Générer mon plan</button>
+  `;
+  const editor = document.getElementById("weekEditor");
+  editor.innerHTML = week.map((d,i)=>`
+    <div class="day-block"><div class="day-block-head"><strong style="font-size:13px;">${d.day}</strong></div>
+    <textarea data-day="${i}" placeholder="ex: Course fractionnée&#10;Tractions">${d.sessions.join("\n")}</textarea></div>
+  `).join("");
+
+  document.getElementById("suggestBtn").onclick = () => {
+    const tw = parseFloat(document.getElementById("tgtWeight").value) || parseFloat(document.getElementById("curWeight").value) || 70;
+    const kcal = Math.round(tw*42), prot = Math.round(tw*2.3), fat = Math.round(tw*1.1);
+    document.getElementById("tKcal").value = kcal;
+    document.getElementById("tProt").value = prot;
+    document.getElementById("tFat").value = fat;
+    document.getElementById("tCarb").value = Math.max(0, Math.round((kcal - prot*4 - fat*9)/4));
+  };
+
+  document.getElementById("generateBtn").onclick = async () => {
+    const goalLabel = document.getElementById("goalLabel").value.trim() || "Mon plan de progression";
+    const curWeight = document.getElementById("curWeight").value;
+    const tgtWeight = document.getElementById("tgtWeight").value;
+    const target = {
+      kcal: parseInt(document.getElementById("tKcal").value)||2800,
+      protein: parseInt(document.getElementById("tProt").value)||150,
+      carbs: parseInt(document.getElementById("tCarb").value)||350,
+      fat: parseInt(document.getElementById("tFat").value)||80,
+    };
+    const weekOut = Array.from(editor.querySelectorAll("textarea")).map((ta,i)=>{
+      const lines = ta.value.split("\n").map(s=>s.trim()).filter(Boolean);
+      return { day: DAY_NAMES[i], sessions: lines.map(label=>({label, tag:guessTag(label)})) };
+    });
+    const profileText = `Contexte utilisateur : objectif "${goalLabel}"${curWeight?", poids actuel "+curWeight+"kg":""}${tgtWeight?", poids cible "+tgtWeight+"kg":""}.`;
+    CONFIG = { goalLabel, curWeight, tgtWeight, target, week: weekOut, profileText };
+    await apiPost("/api/config", CONFIG);
+    for (const d of weekDates){
+      const k = isoDate(d);
+      const day = await apiGet("/api/day/"+k);
+      checks[k] = day.checks || {};
+      meals[k] = day.meals || [];
+    }
+    renderDashboard();
+  };
+}
+
+// ================= DASHBOARD =================
+function sumMacros(arr){
+  return arr.reduce((acc,m)=>({kcal:acc.kcal+m.kcal, protein:acc.protein+m.protein, carbs:acc.carbs+m.carbs, fat:acc.fat+m.fat}), {kcal:0,protein:0,carbs:0,fat:0});
+}
+function macroBarHtml(label, value, target, unit, color){
+  const pct = target ? Math.min(100, 100*value/target) : 0;
+  const over = value > target;
+  return `<div class="macro-row"><div class="top"><span class="l">${label}</span><span class="v" style="color:${over?"var(--accent)":"var(--text)"}">${value} / ${target}${unit}</span></div>
+    <div class="bar-track"><div class="bar-fill" style="width:${pct}%; background:${over?"var(--accent)":color};"></div></div></div>`;
+}
+
+function renderDashboard(){
+  const weekTotal = CONFIG.week.reduce((s,d)=>s+d.sessions.length,0);
+  const weekDone = weekDates.reduce((sum,d)=>{ const k=isoDate(d); return sum+Object.values(checks[k]||{}).filter(Boolean).length; },0);
+  const dayDef = CONFIG.week[activeDayIdx];
+  const dayKey = isoDate(weekDates[activeDayIdx]);
+  const dayChecks = checks[dayKey] || {};
+  const todayMeals = meals[todayKey] || [];
+  const eatenTotal = sumMacros(todayMeals);
+  const daysElapsed = todayIdx+1;
+  const isSunday = todayIdx===6;
+  const weekDayStats = weekDates.map((d,i)=>{ const k=isoDate(d); const totals=sumMacros(meals[k]||[]); return { key:k, label:DAY_SHORT[i], status:i<todayIdx?"past":(i===todayIdx?"today":"future"), ...totals }; });
+  const weekActual = weekDayStats.slice(0,daysElapsed).reduce((acc,d)=>({kcal:acc.kcal+d.kcal,protein:acc.protein+d.protein,carbs:acc.carbs+d.carbs,fat:acc.fat+d.fat}),{kcal:0,protein:0,carbs:0,fat:0});
+  const weekTargetToDate = { kcal: CONFIG.target.kcal*daysElapsed, protein: CONFIG.target.protein*daysElapsed };
+  const weekTargetFull = { kcal: CONFIG.target.kcal*7, protein: CONFIG.target.protein*7 };
+
+  root.innerHTML = `
+    <div style="padding-top:24px; border-bottom:1px solid var(--line); padding-bottom:16px;">
+      <div class="eyebrow">🥊 ${CONFIG.goalLabel}</div>
+      <h1>Plan de combat</h1>
+      ${heroOctagonSVG()}
+      <p class="sub">${weekDone} / ${weekTotal} rounds bouclés cette semaine</p>
+      <div class="bar-track" style="height:8px;"><div class="bar-fill" style="height:8px; width:${weekTotal?(100*weekDone/weekTotal):0}%; background:var(--gold);"></div></div>
+      <div class="top-actions">
+        <button class="icon-btn" id="editBtn">⚙️ Modifier le plan</button>
+        <button class="icon-btn" id="logoutBtn">🚪 Déconnexion</button>
+      </div>
+    </div>
+
+    <div class="grid4">
+      ${["Kcal,"+CONFIG.target.kcal+",", "Prot.,"+CONFIG.target.protein+",g", "Gluc.,"+CONFIG.target.carbs+",g", "Lip.,"+CONFIG.target.fat+",g"]
+        .map(s=>{ const [l,v,u]=s.split(","); return `<div class="stat"><div class="l">${l}</div><div class="v">${v}<span>${u}</span></div></div>`; }).join("")}
+    </div>
+
+    <div class="days-strip" id="daysStrip">
+      ${CONFIG.week.map((d,i)=>{
+        const k=isoDate(weekDates[i]); const done=Object.values(checks[k]||{}).filter(Boolean).length; const total=d.sessions.length;
+        const cls = "day-chip"+(i===activeDayIdx?" active":"")+(k===todayKey?" today":"");
+        return `<button class="${cls}" data-idx="${i}"><div class="dl">${DAY_SHORT[i]}</div><div class="dv">${done}/${total}</div></button>`;
+      }).join("")}
+    </div>
+
+    <div class="card">
+      <span class="corner-tag">Round ${activeDayIdx+1}</span>
+      <div style="margin-top:4px;"><h2>${dayDef.day}</h2></div>
+      <div id="sessionList">
+        ${dayDef.sessions.length===0 ? `<p class="sub">Aucune séance ce jour-là — repos.</p>` : dayDef.sessions.map((s,idx)=>{
+          const checked = !!dayChecks[idx];
+          return `<div class="session-item ${checked?"done":""}" data-idx="${idx}">
+            <div class="checkbox ${checked?"on":""}">${checked?GLOVE_ICON:""}</div>
+            <div><div class="s-title ${checked?"done":""}">${s.label}</div><div class="s-tag" style="color:${TAG_COLOR[s.tag]||"var(--sub)"}">${s.tag}</div></div>
+          </div>`;
+        }).join("")}
+      </div>
+    </div>
+
+    <div class="card">
+      <span class="corner-tag" style="background:var(--gold); color:#17171A;">Pesée du jour</span>
+      <h2 style="margin-top:4px;">Aujourd'hui — mangé</h2>
+      ${macroBarHtml("Kcal", eatenTotal.kcal, CONFIG.target.kcal, "", "var(--accent)")}
+      ${macroBarHtml("Protéines", eatenTotal.protein, CONFIG.target.protein, "g", "var(--accent2)")}
+      ${macroBarHtml("Glucides", eatenTotal.carbs, CONFIG.target.carbs, "g", "var(--gold)")}
+      ${macroBarHtml("Lipides", eatenTotal.fat, CONFIG.target.fat, "g", "var(--blue)")}
+      <p class="sub" style="margin-top:6px;">Reste à manger : <strong style="color:var(--text)">${Math.max(0,CONFIG.target.kcal-eatenTotal.kcal)} kcal</strong> · <strong style="color:var(--text)">${Math.max(0,CONFIG.target.protein-eatenTotal.protein)}g</strong> protéines</p>
+    </div>
+
+    <div class="card">
+      <span class="corner-tag">Score des juges</span>
+      <div style="display:flex; justify-content:space-between; align-items:baseline; margin-top:4px;">
+        <h2>Bilan de la semaine</h2>
+        <span class="badge-pill" style="background:${isSunday?"rgba(196,30,30,0.2)":"rgba(47,111,176,0.2)"}; color:${isSunday?"var(--accent)":"var(--accent2)"};">${isSunday?"Décision finale":"En cours · j"+daysElapsed+"/7"}</span>
+      </div>
+      ${macroBarHtml("Kcal", weekActual.kcal, weekTargetToDate.kcal, "", "var(--accent)")}
+      ${macroBarHtml("Protéines", weekActual.protein, weekTargetToDate.protein, "g", "var(--accent2)")}
+      <p class="sub" style="border-top:1px solid var(--line); padding-top:8px;">Objectif semaine pleine (7j) : <strong style="color:var(--text)">${weekTargetFull.kcal} kcal</strong> · <strong style="color:var(--text)">${weekTargetFull.protein}g</strong> protéines</p>
+      <div class="weekgrid">
+        ${weekDayStats.map(d=>{
+          const pct = CONFIG.target.kcal ? Math.min(100,100*d.kcal/CONFIG.target.kcal) : 0;
+          return `<div class="wg-col"><div class="wg-lbl" style="color:${d.status==="today"?"var(--accent)":"var(--sub)"}">${d.label}</div>
+            <div class="wg-bar">${d.status!=="future" ? `<div class="wg-fill" style="height:${pct}%; background:${d.status==="today"?"var(--accent)":"var(--accent2)"}; opacity:${d.status==="today"?1:0.7};"></div>` : ""}</div>
+            <div class="wg-val">${d.status==="future"?"—":d.kcal}</div></div>`;
+        }).join("")}
+      </div>
+    </div>
+
+    <div class="card">
+      <span class="corner-tag" style="background:var(--panel2); color:var(--text); border:1px solid var(--line);">Reco</span>
+      <h2 style="margin-top:4px;">Chercher un aliment</h2>
+      <p class="sub">Consultation rapide, n'est pas comptée dans ton quota sauf si tu l'ajoutes.</p>
+      <div class="row" style="margin-top:8px;"><input id="lookupInput" placeholder="ex: 100g de riz cuit" /><button class="btn-primary" style="flex:0 0 70px;" id="lookupBtn">OK</button></div>
+      <div id="lookupResult"></div>
+    </div>
+
+    <div class="card">
+      <span class="corner-tag">Carnet de coin</span>
+      <h2 style="margin-top:4px;">Journal repas</h2>
+      <p class="sub">Décris ce que tu manges, l'agent estime les macros et l'ajoute au total du jour.</p>
+      <textarea id="mealInput" placeholder="ex: 150g de poulet, riz, brocoli" style="margin-top:8px;"></textarea>
+      <button class="btn-primary" style="margin-top:8px;" id="mealBtn">Ajouter</button>
+      <div id="mealError" class="sub" style="color:var(--accent); display:none; margin-top:6px;"></div>
+      <div id="mealList" style="margin-top:14px;"></div>
+    </div>
+
+    <p class="sub" style="text-align:center; margin-top:20px;">Estimations générées par IA à titre indicatif.<br/><span class="reset-link" id="resetLink">Réinitialiser la config</span></p>
+  `;
+
+  renderMealList();
+  document.getElementById("editBtn").onclick = () => renderSetup(CONFIG);
+  document.getElementById("logoutBtn").onclick = async () => { await fetch("/api/logout", {method:"POST"}); renderLogin(); };
+  document.getElementById("resetLink").onclick = async () => {
+    if (confirm("Effacer la config du plan ?")) { await apiPost("/api/config", null); CONFIG = null; renderSetup(); }
+  };
+  document.getElementById("daysStrip").querySelectorAll(".day-chip").forEach(btn=>{
+    btn.onclick = () => { activeDayIdx = parseInt(btn.dataset.idx); renderDashboard(); };
+  });
+  const sessionList = document.getElementById("sessionList");
+  if (sessionList) sessionList.querySelectorAll(".session-item").forEach(item=>{
+    item.onclick = async () => {
+      const idx = item.dataset.idx;
+      const dc = { ...(checks[dayKey]||{}) };
+      dc[idx] = !dc[idx];
+      checks[dayKey] = dc;
+      await apiPost("/api/checks/"+dayKey, dc);
+      renderDashboard();
+    };
+  });
+  document.getElementById("lookupBtn").onclick = doLookup;
+  document.getElementById("lookupInput").addEventListener("keydown", e=>{ if (e.key==="Enter") doLookup(); });
+  document.getElementById("mealBtn").onclick = submitMeal;
+}
+
+async function doLookup(){
+  const input = document.getElementById("lookupInput");
+  const resDiv = document.getElementById("lookupResult");
+  const val = input.value.trim();
+  if (!val) return;
+  resDiv.innerHTML = `<p class="sub" style="margin-top:8px;">Estimation…</p>`;
+  try {
+    const est = await estimateMeal(val, CONFIG.profileText);
+    const r = { kcal:Math.round(est.kcal)||0, protein:Math.round(est.protein)||0, carbs:Math.round(est.carbs)||0, fat:Math.round(est.fat)||0, summary: est.summary||val };
+    resDiv.innerHTML = `<div class="card2" style="margin-top:10px;">
+      <div style="font-weight:700; font-size:13px; margin-bottom:8px;">${r.summary}</div>
+      <div class="grid4">
+        <div class="stat"><div class="l">Kcal</div><div class="v">${r.kcal}</div></div>
+        <div class="stat"><div class="l">Prot.</div><div class="v">${r.protein}<span>g</span></div></div>
+        <div class="stat"><div class="l">Gluc.</div><div class="v">${r.carbs}<span>g</span></div></div>
+        <div class="stat"><div class="l">Lip.</div><div class="v">${r.fat}<span>g</span></div></div>
+      </div>
+      <div class="row" style="margin-top:10px;"><button class="btn-soft" id="addEatenBtn">+ Ajouter à "mangé"</button></div>
+    </div>`;
+    document.getElementById("addEatenBtn").onclick = async () => {
+      const entry = { id: Date.now(), text: val, kcal:r.kcal, protein:r.protein, carbs:r.carbs, fat:r.fat, summary:r.summary, time: new Date().toTimeString().slice(0,5) };
+      meals[todayKey] = [...(meals[todayKey]||[]), entry];
+      await apiPost("/api/meals/"+todayKey, meals[todayKey]);
+      input.value = "";
+      renderDashboard();
+    };
+  } catch(e){
+    resDiv.innerHTML = `<p class="sub" style="color:var(--accent); margin-top:8px;">Estimation impossible (${e.message||"erreur"}).</p>`;
+  }
+}
+
+async function submitMeal(){
+  const input = document.getElementById("mealInput");
+  const btn = document.getElementById("mealBtn");
+  const errDiv = document.getElementById("mealError");
+  const val = input.value.trim();
+  if (!val) return;
+  btn.disabled = true; btn.textContent = "Estimation…";
+  errDiv.style.display = "none";
+  try {
+    const est = await estimateMeal(val, CONFIG.profileText);
+    const entry = { id: Date.now(), text: val, kcal:Math.round(est.kcal)||0, protein:Math.round(est.protein)||0, carbs:Math.round(est.carbs)||0, fat:Math.round(est.fat)||0, summary: est.summary||val, time: new Date().toTimeString().slice(0,5) };
+    meals[todayKey] = [...(meals[todayKey]||[]), entry];
+    await apiPost("/api/meals/"+todayKey, meals[todayKey]);
+    renderDashboard();
+  } catch(e){
+    errDiv.textContent = "Estimation impossible (" + (e.message||"erreur") + ").";
+    errDiv.style.display = "block";
+    btn.disabled = false; btn.textContent = "Ajouter";
+  }
+}
+
+function renderMealList(){
+  const list = document.getElementById("mealList");
+  const todayMeals = meals[todayKey] || [];
+  if (!list) return;
+  if (todayMeals.length===0){ list.innerHTML = `<p class="sub" style="text-align:center;">Rien de loggé aujourd'hui.</p>`; return; }
+  list.innerHTML = [...todayMeals].reverse().map(m=>`
+    <div class="meal-entry"><div>
+      <div style="display:flex; gap:8px; align-items:center;"><span class="meal-badge">${m.time}</span><span style="font-weight:700; font-size:13px;">${m.summary}</span></div>
+      <div class="sub" style="margin-top:4px;">${m.kcal} kcal · P ${m.protein}g · G ${m.carbs}g · L ${m.fat}g</div>
+    </div><button class="del-btn" data-id="${m.id}">✕</button></div>
+  `).join("");
+  list.querySelectorAll(".del-btn").forEach(b=>{
+    b.onclick = async () => {
+      const id = parseInt(b.dataset.id);
+      meals[todayKey] = (meals[todayKey]||[]).filter(m=>m.id!==id);
+      await apiPost("/api/meals/"+todayKey, meals[todayKey]);
+      renderDashboard();
+    };
+  });
+}
+
+boot();
+</script>
+</body>
+</html>
