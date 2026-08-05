@@ -2,8 +2,16 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Plan Perso — sport & nutrition</title>
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Plan Perso" />
+<meta name="theme-color" content="#0B0B0C" />
+<link rel="apple-touch-icon" href="/icon.png" />
+<link rel="icon" href="/icon.png" />
+<link rel="manifest" href="/manifest.json" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@400;600;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -28,7 +36,7 @@
   }
   * { box-sizing:border-box; }
   html { background:var(--bg); }
-  body { margin:0; background:var(--bg); color:var(--text); font-family:var(--body-font); padding-bottom:60px; min-height:100vh; position:relative; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:var(--body-font); padding-bottom:calc(60px + env(safe-area-inset-bottom)); padding-top:env(safe-area-inset-top); min-height:100vh; position:relative; }
   body[data-theme="combat"]::before {
     content:""; position:fixed; inset:0; z-index:0; pointer-events:none;
     background-image:
@@ -78,7 +86,7 @@
   .day-chip .dv { font-size:12px; margin-top:2px; }
   .session-item { display:flex; gap:10px; align-items:flex-start; background:var(--panel2); border-radius:var(--radius); padding:11px 12px; margin-bottom:8px; cursor:pointer; border-left:3px solid var(--line); }
   .session-item.done { border-left-color:var(--accent2); opacity:.75; }
-  .checkbox { width:22px; height:22px; border-radius:50%; border:2px solid var(--line); flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:800; color:#0e110e; background:var(--bg); }
+  .checkbox { width:22px; height:22px; border-radius:50%; border:2px solid var(--line); flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:800; color:#0e110e; background:var(--bg); cursor:pointer; }
   .checkbox.on { background:var(--accent2); border-color:var(--accent2); }
   .s-title.done { text-decoration:line-through; color:var(--sub); }
   .s-tag { font-size:9px; font-weight:800; text-transform:uppercase; margin-top:3px; letter-spacing:.06em; }
@@ -142,6 +150,27 @@ function guessTag(l){
   return"Séance";
 }
 const TAG_COLOR={Course:"var(--accent)",Cardio:"var(--gold)",Renfo:"var(--accent2)",Gainage:"var(--accent2)",Repos:"var(--sub)","Séance":"var(--sub)"};
+
+// Dépense calorique estimée par type de séance et intensité (utilisée pour ajuster les objectifs du jour)
+const EXTRA_KCAL={
+  Course:{leger:200,modere:400,intense:650},
+  Cardio:{leger:150,modere:300,intense:500},
+  Renfo:{leger:100,modere:200,intense:350},
+  Gainage:{leger:50,modere:100,intense:150},
+  "Séance":{leger:100,modere:200,intense:350},
+  Repos:{leger:0,modere:0,intense:0},
+};
+const PROTEIN_BONUS={leger:5,modere:10,intense:15};
+const INTENSITY_LABEL={leger:"Léger",modere:"Modéré",intense:"Intense"};
+
+function isDone(v){ return v===true || (v && v.done); }
+function sessionIntensity(v){ if(v===true) return "modere"; return (v && v.intensity) || "modere"; }
+function sessionExtra(session, v){
+  if(!isDone(v)) return {kcal:0,carbs:0,protein:0};
+  const intensity=sessionIntensity(v);
+  const kcal=(EXTRA_KCAL[session.tag]||EXTRA_KCAL["Séance"])[intensity]||0;
+  return { kcal, carbs:Math.round(kcal/4), protein:PROTEIN_BONUS[intensity]||0 };
+}
 
 async function api(path,opts){
   const r=await fetch(path,{headers:{"Content-Type":"application/json"},...opts});
@@ -406,11 +435,21 @@ function macroBar(l,v,t,u,c){
 function renderDashboard(){
   const C=STATE.user.config, T=C.target;
   const weekTotal=C.week.reduce((s,d)=>s+d.sessions.length,0);
-  const weekDone=weekDates.reduce((s,d)=>s+Object.values(STATE.checks[isoDate(d)]||{}).filter(Boolean).length,0);
+  const weekDone=weekDates.reduce((s,d)=>s+Object.values(STATE.checks[isoDate(d)]||{}).filter(isDone).length,0);
   const dayDef=C.week[STATE.activeDay], dayKey=isoDate(weekDates[STATE.activeDay]);
   const dayChecks=STATE.checks[dayKey]||{};
+
+  // Dépense sportive du jour (uniquement les séances d'aujourd'hui, cochées) → ajuste les objectifs du jour
+  const todayChecks=STATE.checks[todayKey]||{};
+  const todaySessions=(C.week[todayIdx]||{sessions:[]}).sessions;
+  const extraToday=todaySessions.reduce((acc,s,idx)=>{
+    const e=sessionExtra(s, todayChecks[idx]);
+    return {kcal:acc.kcal+e.kcal, carbs:acc.carbs+e.carbs, protein:acc.protein+e.protein};
+  },{kcal:0,carbs:0,protein:0});
+  const AT={kcal:T.kcal+extraToday.kcal, protein:T.protein+extraToday.protein, carbs:T.carbs+extraToday.carbs, fat:T.fat};
+
   const eaten=sumMacros(STATE.meals[todayKey]||[]);
-  const remaining={kcal:Math.max(0,T.kcal-eaten.kcal),protein:Math.max(0,T.protein-eaten.protein),carbs:Math.max(0,T.carbs-eaten.carbs),fat:Math.max(0,T.fat-eaten.fat)};
+  const remaining={kcal:Math.max(0,AT.kcal-eaten.kcal),protein:Math.max(0,AT.protein-eaten.protein),carbs:Math.max(0,AT.carbs-eaten.carbs),fat:Math.max(0,AT.fat-eaten.fat)};
   const daysElapsed=todayIdx+1, isSunday=todayIdx===6;
   const stats=weekDates.map((d,i)=>({label:DAY_SHORT[i],status:i<todayIdx?"past":(i===todayIdx?"today":"future"),...sumMacros(STATE.meals[isoDate(d)]||[])}));
   const weekActual=stats.slice(0,daysElapsed).reduce((a,d)=>({kcal:a.kcal+d.kcal,protein:a.protein+d.protein}),{kcal:0,protein:0});
@@ -436,7 +475,7 @@ function renderDashboard(){
 
   <div class="days-strip" id="daysStrip">
     ${C.week.map((d,i)=>{
-      const k=isoDate(weekDates[i]), done=Object.values(STATE.checks[k]||{}).filter(Boolean).length;
+      const k=isoDate(weekDates[i]), done=Object.values(STATE.checks[k]||{}).filter(isDone).length;
       return `<button class="day-chip ${i===STATE.activeDay?"active":""} ${k===todayKey?"today":""}" data-idx="${i}">
         <div class="dl">${DAY_SHORT[i]}</div><div class="dv">${done}/${d.sessions.length}</div></button>`;
     }).join("")}
@@ -446,21 +485,27 @@ function renderDashboard(){
     <h2>${dayDef.day}</h2>
     <div id="sessionList">
       ${dayDef.sessions.length===0?`<p class="sub">Jour de repos. Rien à faire aujourd'hui.</p>`:dayDef.sessions.map((s,i)=>{
-        const on=!!dayChecks[i];
-        return `<div class="session-item ${on?"done":""}" data-idx="${i}">
-          <div class="checkbox ${on?"on":""}">${on?"✓":""}</div>
-          <div><div class="s-title ${on?"done":""}">${s.label}</div>
-          <div class="s-tag" style="color:${TAG_COLOR[s.tag]||"var(--sub)"}">${s.tag}</div></div></div>`;
+        const v=dayChecks[i], on=isDone(v), intensity=sessionIntensity(v);
+        return `<div class="session-item ${on?"done":""}">
+          <div class="checkbox ${on?"on":""}" data-idx="${i}">${on?"✓":""}</div>
+          <div style="flex:1;">
+            <div class="s-title ${on?"done":""}">${s.label}</div>
+            <div class="s-tag" style="color:${TAG_COLOR[s.tag]||"var(--sub)"}">${s.tag}</div>
+            ${on?`<div class="row" style="margin-top:8px; gap:6px;">
+              ${["leger","modere","intense"].map(lvl=>`<button class="btn-ghost intensity-btn" data-idx="${i}" data-lvl="${lvl}" style="flex:1; padding:6px; font-size:10px; ${intensity===lvl?"background:var(--accent);color:#fff;border-color:var(--accent);":""}">${INTENSITY_LABEL[lvl]}</button>`).join("")}
+            </div>`:""}
+          </div></div>`;
       }).join("")}
     </div>
   </div>
 
   <div class="card">
     <h2>Ce que j'ai mangé</h2>
-    ${macroBar("Kcal",eaten.kcal,T.kcal,"","var(--accent)")}
-    ${macroBar("Protéines",eaten.protein,T.protein,"g","var(--accent2)")}
-    ${macroBar("Glucides",eaten.carbs,T.carbs,"g","var(--gold)")}
-    ${macroBar("Lipides",eaten.fat,T.fat,"g","var(--accent2)")}
+    ${extraToday.kcal>0?`<div class="hint-box">🔥 Séances du jour : <strong style="color:var(--text)">+${extraToday.kcal} kcal</strong>, +${extraToday.carbs}g glucides, +${extraToday.protein}g protéines ajoutés à ton objectif.</div>`:""}
+    ${macroBar("Kcal",eaten.kcal,AT.kcal,"","var(--accent)")}
+    ${macroBar("Protéines",eaten.protein,AT.protein,"g","var(--accent2)")}
+    ${macroBar("Glucides",eaten.carbs,AT.carbs,"g","var(--gold)")}
+    ${macroBar("Lipides",eaten.fat,AT.fat,"g","var(--accent2)")}
     <p class="sub" style="margin-top:8px;">Il te reste <strong style="color:var(--text)">${remaining.kcal} kcal</strong> et <strong style="color:var(--text)">${remaining.protein}g</strong> de protéines.</p>
     <button class="btn-soft" style="margin-top:10px;" id="suggestBtn">Qu'est-ce que je peux manger ?</button>
     <div id="suggestResult"></div>
@@ -468,7 +513,10 @@ function renderDashboard(){
 
   <div class="card">
     <h2>Ajouter un repas</h2>
-    <textarea id="mealInput" placeholder="ex: 150g de poulet, riz, brocoli"></textarea>
+    <div class="row">
+      <textarea id="mealInput" placeholder="ex: 150g de poulet, riz, brocoli" style="flex:1;"></textarea>
+      <button class="btn-ghost" id="micBtn" style="flex:0 0 46px; font-size:16px;" title="Dicter">🎤</button>
+    </div>
     <button class="btn-primary" style="margin-top:8px;" id="mealBtn">Ajouter</button>
     <div class="err" id="mealErr" style="display:none;"></div>
     <div id="mealList" style="margin-top:14px;"></div>
@@ -510,18 +558,46 @@ function renderDashboard(){
     b.onclick=()=>{ STATE.activeDay=parseInt(b.dataset.idx); renderDashboard(); };
   });
   const sl=document.getElementById("sessionList");
-  if(sl) sl.querySelectorAll(".session-item").forEach(it=>{
-    it.onclick=async()=>{
-      const i=it.dataset.idx, dc={...(STATE.checks[dayKey]||{})};
-      dc[i]=!dc[i]; STATE.checks[dayKey]=dc;
+  if(sl) sl.querySelectorAll(".checkbox").forEach(cb=>{
+    cb.onclick=async()=>{
+      const i=cb.dataset.idx, dc={...(STATE.checks[dayKey]||{})};
+      const v=dc[i], nowOn=!isDone(v);
+      dc[i]=nowOn?{done:true,intensity:sessionIntensity(v)}:{done:false,intensity:null};
+      STATE.checks[dayKey]=dc;
+      await apiPost("/api/checks/"+dayKey,dc);
+      renderDashboard();
+    };
+  });
+  if(sl) sl.querySelectorAll(".intensity-btn").forEach(btn=>{
+    btn.onclick=async(e)=>{
+      e.stopPropagation();
+      const i=btn.dataset.idx, lvl=btn.dataset.lvl, dc={...(STATE.checks[dayKey]||{})};
+      dc[i]={done:true,intensity:lvl};
+      STATE.checks[dayKey]=dc;
       await apiPost("/api/checks/"+dayKey,dc);
       renderDashboard();
     };
   });
   document.getElementById("mealBtn").onclick=addMeal;
+  const micBtn=document.getElementById("micBtn");
+  if(micBtn) micBtn.onclick=startDictation;
   document.getElementById("lookupBtn").onclick=doLookup;
   document.getElementById("lookupInput").addEventListener("keydown",e=>{ if(e.key==="Enter") doLookup(); });
   document.getElementById("suggestBtn").onclick=()=>suggestMeals(remaining);
+}
+
+function startDictation(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){ alert("La dictée vocale n'est pas supportée sur ce navigateur (essaie Chrome)."); return; }
+  const btn=document.getElementById("micBtn");
+  const input=document.getElementById("mealInput");
+  const rec=new SR();
+  rec.lang="fr-FR"; rec.interimResults=false; rec.maxAlternatives=1;
+  btn.textContent="●"; btn.style.background="var(--accent)"; btn.style.color="#fff";
+  rec.onresult=(e)=>{ const t=e.results[0][0].transcript; input.value=input.value?input.value+" "+t:t; };
+  rec.onend=()=>{ btn.textContent="🎤"; btn.style.background=""; btn.style.color=""; };
+  rec.onerror=()=>{ btn.textContent="🎤"; btn.style.background=""; btn.style.color=""; };
+  rec.start();
 }
 
 async function addMeal(){
